@@ -1,0 +1,26 @@
+services:
+  # Broker de messages asynchrone (avec interface web d'administration)
+  # MySQL est géré en local par XAMPP (localhost:3306)
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: sentinel-rabbitmq
+    ports:
+      - "5672:5672"     # AMQP 0-9-1
+      - "15672:15672"   # UI Management (guest / guest)
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Serveur SMTP local pour visualiser réellement les emails envoyés par notification-service
+  # UI Web : http://localhost:8025 | SMTP : localhost:1025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: sentinel-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"

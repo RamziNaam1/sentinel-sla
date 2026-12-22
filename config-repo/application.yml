@@ -1,0 +1,35 @@
+# Configuration partagée par tous les microservices clients via Config Server
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+# Paramètres JWT centralisés (remplacer JWT_SECRET par une variable d'environnement en production)
+sentinel:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:sentinel-sla-dev-secret-key-2026-change-me-in-production-32bytes-min}
+      issuer: sentinel-sla-auth
+      expiration-seconds: ${JWT_EXPIRATION_SECONDS:3600}
+  messaging:
+    exchange: sentinel.incidents.exchange
+    notification-queue: sentinel.notifications.queue
+    dlx: sentinel.incidents.dlx
+    dlq: sentinel.notifications.dlq
+    routing-key-opened: incident.opened
+    routing-key-resolved: incident.resolved
+    routing-key-pattern: incident.*

@@ -1,0 +1,258 @@
+{
+  "info": {
+    "name": "SentinelSLA - Microservices API (Gateway Dynamique)",
+    "description": "Collection Postman complète pour démontrer SentinelSLA de bout en bout via API Gateway (port 8080).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "gateway", "value": "http://localhost:8080" },
+    { "key": "jwtToken", "value": "" },
+    { "key": "slaPolicyId", "value": "1" },
+    { "key": "monitorId", "value": "1" },
+    { "key": "incidentId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth Service (JWT)",
+      "item": [
+        {
+          "name": "Signup (crée un compte + récupère JWT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.token) { pm.collectionVariables.set('jwtToken', json.token); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{gateway}}/auth-service/api/auth/signup",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ingenieur@sentinelsla.local\",\n  \"fullName\": \"Ingénieur GL\",\n  \"password\": \"Secret123!\",\n  \"role\": \"ADMIN\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Signin (authentification + JWT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.token) { pm.collectionVariables.set('jwtToken', json.token); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{gateway}}/auth-service/api/auth/signin",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ingenieur@sentinelsla.local\",\n  \"password\": \"Secret123!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Me (vérifie le JWT)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{gateway}}/auth-service/api/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Test Sécurité (401 sans token)",
+      "item": [
+        {
+          "name": "GET Monitors SANS JWT (attendu 401)",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/monitor-service/api/monitors"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Monitor Service (SLA & Cibles)",
+      "item": [
+        {
+          "name": "Lister politiques SLA (Gold API SLA seedée par Flyway)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{gateway}}/monitor-service/api/sla-policies"
+          }
+        },
+        {
+          "name": "Créer une politique SLA personnalisée",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.id) { pm.collectionVariables.set('slaPolicyId', json.id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwtToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{gateway}}/monitor-service/api/sla-policies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Demo Live SLA\",\n  \"maxLatencyMs\": 600,\n  \"minUptimePercent\": 99.0,\n  \"consecutiveFailuresBeforeAlert\": 1,\n  \"escalationEmail\": \"sre-team@sentinelsla.local\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Enregistrer demo-target-app à surveiller",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.id) { pm.collectionVariables.set('monitorId', json.id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwtToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{gateway}}/monitor-service/api/monitors",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Payments API Demo\",\n  \"targetUrl\": \"http://localhost:8090/api/demo/probe\",\n  \"httpMethod\": \"GET\",\n  \"intervalSeconds\": 30,\n  \"slaPolicyId\": {{slaPolicyId}}\n}"
+            }
+          }
+        },
+        {
+          "name": "Lister les services surveillés",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{gateway}}/monitor-service/api/monitors"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Scénario Démo Live (UP -> SLOW -> DOWN -> UP)",
+      "item": [
+        {
+          "name": "Check nominal (attendu HEALTHY)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{gateway}}/incident-service/api/incidents/checks/{{monitorId}}/run"
+          }
+        },
+        {
+          "name": "Simuler LENTEUR (1500 ms)",
+          "request": {
+            "method": "POST",
+            "url": "{{gateway}}/demo-target-app/api/demo/simulate-slow?delayMs=1500"
+          }
+        },
+        {
+          "name": "Check après lenteur (ouvre incident WARNING + email Mailpit)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{gateway}}/incident-service/api/incidents/checks/{{monitorId}}/run"
+          }
+        },
+        {
+          "name": "Simuler PANNE (HTTP 503)",
+          "request": {
+            "method": "POST",
+            "url": "{{gateway}}/demo-target-app/api/demo/simulate-down"
+          }
+        },
+        {
+          "name": "Check après panne (incident CRITICAL + email Mailpit)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.activeIncident && json.activeIncident.id) { pm.collectionVariables.set('incidentId', json.activeIncident.id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{gateway}}/incident-service/api/incidents/checks/{{monitorId}}/run"
+          }
+        },
+        {
+          "name": "Remettre cible UP (HTTP 200)",
+          "request": {
+            "method": "POST",
+            "url": "{{gateway}}/demo-target-app/api/demo/simulate-up"
+          }
+        },
+        {
+          "name": "Check après rétablissement (auto-résolution + email Mailpit)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{gateway}}/incident-service/api/incidents/checks/{{monitorId}}/run"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Incidents, Stats SLA & Notifications",
+      "item": [
+        {
+          "name": "Lister tous les incidents",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{gateway}}/incident-service/api/incidents"
+          }
+        },
+        {
+          "name": "Statistiques SLA du service",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{gateway}}/incident-service/api/incidents/stats/{{monitorId}}"
+          }
+        },
+        {
+          "name": "Historique des notifications envoyées (DB)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{gateway}}/notification-service/api/notifications"
+          }
+        }
+      ]
+    }
+  ]
+}

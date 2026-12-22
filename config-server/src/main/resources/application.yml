@@ -1,0 +1,20 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          # Compatible lancement depuis la racine du repo OU depuis le dossier du module
+          search-locations: ${CONFIG_REPO_LOCATIONS:file:./config-repo,file:../config-repo}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
