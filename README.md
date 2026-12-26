@@ -2,11 +2,13 @@
 
 > Mini-projet **Spring Boot 4.2.0** / **Spring Cloud 2026.0.1** (5ème GL — EPI-Polytec Sousse, AU 2026/2027) conçu pour allier rigueur académique et valeur portfolio Backend / DevOps.
 
+SentinelSLA surveille des APIs, détecte les pannes et les lenteurs par rapport à des règles SLA, enregistre les incidents et alerte l'équipe par email.
+
 ## Architecture globale
 
 ```mermaid
 flowchart LR
-    Client["Client (Swagger / Postman / Futur Dashboard Web)"] --> GW["api-gateway :8080\n(Routage dynamique Eureka + CORS)"]
+    Client["Dashboard Next.js :3000\n(+ Swagger / Postman)"] --> GW["api-gateway :8080\n(Routage dynamique Eureka + CORS)"]
 
     subgraph Infra["Services techniques"]
         CFG["config-server :8888\n(native config-repo)"]
@@ -40,6 +42,7 @@ flowchart LR
 |---|---|
 | Langage & Build | Java 21, Maven multi-modules |
 | Framework | **Spring Boot `4.2.0`**, **Spring Cloud `2026.0.1`** |
+| Frontend | **Next.js** + React |
 | Config / Discovery / Gateway | Config Server (native), Eureka, Gateway WebFlux (**routage dynamique**) |
 | Base de données & Migrations | **MySQL (XAMPP)** — 1 base par service, **Flyway** (`V1__init.sql`) |
 | Sécurité | **Spring Security + OAuth2 Resource Server** (JWT HS256 émis par `auth-service`, `BCrypt`) |
@@ -49,6 +52,8 @@ flowchart LR
 | Documentation API | **Swagger / OpenAPI 3** (`springdoc-openapi-starter-webmvc-ui`) + Collection Postman |
 
 ## Démarrage rapide (Windows + XAMPP)
+
+**Prérequis :** JDK 21, Maven, XAMPP, Docker Desktop, Node.js LTS.
 
 1. **XAMPP** : démarrer **MySQL** (port `3306`, utilisateur `root`, mot de passe vide par défaut).
    *(Optionnel : importer `sql/init-xampp.sql` dans phpMyAdmin pour créer les 4 bases en `utf8mb4`.)*
@@ -63,11 +68,18 @@ flowchart LR
 4. **Lancement de tous les services** :
    - Windows PowerShell : `.\scripts\start-all.ps1`
    - Linux / macOS : `./scripts/start-all.sh`
+5. **Lancement du dashboard** :
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
 
 ## Interfaces clés
 
 | Interface | URL |
 |---|---|
+| Dashboard Web | http://localhost:3000 |
 | Eureka Discovery | http://localhost:8761 |
 | API Gateway (routage dynamique) | http://localhost:8080 |
 | RabbitMQ Management (`guest`/`guest`) | http://localhost:15672 |
@@ -78,13 +90,38 @@ flowchart LR
 | Swagger Notification Service | http://localhost:8084/swagger-ui.html |
 | Swagger Demo Target | http://localhost:8090/swagger-ui.html |
 
+## Interface web
+
+- Connexion sécurisée par JWT
+- Vue d'ensemble : APIs surveillées, incidents ouverts, règles SLA
+- Vérification d'une API et statistiques (disponibilité, latence, respect du SLA)
+- Suivi des incidents : acquittement, résolution, historique
+- Simulateur de panne (normal, lent, en panne)
+
+## Captures d'écran
+
+![Connexion](screenshots/login.png)
+![Vue d'ensemble](screenshots/dashboard.png)
+![APIs surveillées](screenshots/apis.png)
+![Incidents](screenshots/incidents.png)
+![Ajouter une API](screenshots/ajouter-api.png)
+![Nouvelle règle SLA](screenshots/ajouter-sla.png)
+
 ## Parcours de démonstration
 
-Importer `postman/SentinelSLA.postman_collection.json` dans Postman et suivre [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+1. Créer un compte avec `POST /api/auth/signup` (Swagger Auth Service), puis se connecter au dashboard.
+2. Créer une règle SLA (600 ms), puis ajouter l'API `http://localhost:8090/api/demo/probe`.
+3. **Vérifier** : l'API est saine.
+4. Passer en **Lent**, puis **Vérifier** : incident `WARNING`. Le **Résoudre**.
+5. Passer **En panne**, puis **Vérifier** : incident `CRITICAL`.
+6. Revenir à **Normal**, puis **Vérifier** : l'incident est résolu automatiquement.
+7. Consulter les emails dans Mailpit.
+
+La collection `postman/SentinelSLA.postman_collection.json` permet de tester directement les APIs.
 
 ## Roadmap (évolution portfolio)
 
-- [ ] **Mini dashboard web** (React + Vite ou Angular) consommant directement la Gateway (CORS déjà configuré dans `config-repo/api-gateway.yml`).
-- [ ] Scheduler automatique (`@Scheduled`) pour exécuter les sondes selon `intervalSeconds`.
-- [ ] Graphiques d'uptime & latence à partir de `GET /incident-service/api/incidents/stats/{id}`.
-- [ ] Dockerfiles multi-stages + pipeline GitHub Actions CI.
+- [x] Dashboard web (Next.js) connecté à la Gateway
+- [ ] Scheduler automatique (`@Scheduled`) pour exécuter les sondes selon `intervalSeconds`
+- [ ] Historique graphique persistant de l'uptime et de la latence
+- [ ] Dockerfiles multi-stages + pipeline GitHub Actions CI
